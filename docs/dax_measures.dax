@@ -1,0 +1,116 @@
+// ============================================================================
+// Project: AdventureWorks Internet Sales & Customer Retention Analytics
+// Model: AdventureWorksDW2025 (Star Schema - Import Mode)
+// Dedicated Measures Table: _Measures
+// ============================================================================
+
+
+// ----------------------------------------------------------------------------
+// Folder: 01. Sales & Profit
+// ----------------------------------------------------------------------------
+
+Total Sales = 
+SUM(FactInternetSales[SalesAmount])
+
+Total Cost = 
+SUM(FactInternetSales[TotalProductCost])
+
+Gross Profit = 
+[Total Sales] - [Total Cost]
+
+Profit Margin = 
+DIVIDE([Gross Profit], [Total Sales])
+
+Average Order Value = 
+DIVIDE([Total Sales], [Total Unique Orders])
+
+
+// ----------------------------------------------------------------------------
+// Folder: 02. Orders
+// ----------------------------------------------------------------------------
+
+Total Unique Orders = 
+DISTINCTCOUNT(FactInternetSales[SalesOrderNumber])
+
+// Activates inactive relationship on ShipDateKey to evaluate orders by ship date
+Shipped Orders = 
+CALCULATE(
+    [Total Unique Orders],
+    USERELATIONSHIP(DimDate[DateKey], FactInternetSales[ShipDateKey])
+)
+
+
+// ----------------------------------------------------------------------------
+// Folder: 03. Time Intelligence
+// ----------------------------------------------------------------------------
+
+Previous Year Sales = 
+CALCULATE(
+    [Total Sales],
+    SAMEPERIODLASTYEAR(DimDate[FullDateAlternateKey])
+)
+
+YoY Sales Growth = 
+DIVIDE(
+    [Total Sales] - [Previous Year Sales],
+    [Previous Year Sales]
+)
+
+YTD Sales = 
+TOTALYTD(
+    [Total Sales],
+    DimDate[FullDateAlternateKey]
+)
+
+
+// ----------------------------------------------------------------------------
+// Folder: 04. Market Share & Customers
+// ----------------------------------------------------------------------------
+
+All Territory Sales = 
+CALCULATE(
+    [Total Sales],
+    REMOVEFILTERS(DimSalesTerritory)
+)
+
+Territory Market Share % = 
+DIVIDE(
+    [Total Sales],
+    [All Territory Sales]
+)
+
+Total Customers = 
+DISTINCTCOUNT(FactInternetSales[CustomerKey])
+
+// Evaluates customer-level order counts via iterator to isolate repeat buyers
+Repeat Customers = 
+CALCULATE(
+    [Total Customers],
+    FILTER(
+        VALUES(FactInternetSales[CustomerKey]),
+        [Total Unique Orders] > 1
+    )
+)
+
+Repeat Customer Rate % = 
+DIVIDE(
+    [Repeat Customers],
+    [Total Customers]
+)
+
+
+// ----------------------------------------------------------------------------
+// Folder: 05. UX & Titles
+// ----------------------------------------------------------------------------
+
+Dynamic Sales Title = 
+"Sales Performance — " & SELECTEDVALUE(DimSalesTerritory[SalesTerritoryCountry], "All Territories")
+
+
+// ----------------------------------------------------------------------------
+// Calculated Column (Table: DimDate)
+// Purpose: Chronological sorting key (1-12) for EnglishMonthName
+// ----------------------------------------------------------------------------
+
+MonthSort = 
+MONTH(DimDate[FullDateAlternateKey])

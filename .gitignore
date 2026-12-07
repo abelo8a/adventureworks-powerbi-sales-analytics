@@ -1,0 +1,8 @@
+# Windows & Office temp files
+Thumbs.db
+Desktop.ini
+~$*
+
+# Power BI temporary/backup files
+*.pbit.bak
+*.pbix.bak
